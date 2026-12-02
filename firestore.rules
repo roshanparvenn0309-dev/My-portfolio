@@ -1,0 +1,173 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'roshanparvenn0309@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isSignedIn()
+        && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidCertificate(data, certificateId) {
+      return data.keys().hasAll([
+        'certificateId',
+        'title',
+        'organization',
+        'category',
+        'fileName',
+        'storagePath',
+        'downloadUrl',
+        'mimeType',
+        'fileSize',
+        'uploadedByUid',
+        'published',
+        'uploadedAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'certificateId',
+        'title',
+        'organization',
+        'category',
+        'fileName',
+        'storagePath',
+        'downloadUrl',
+        'mimeType',
+        'fileSize',
+        'uploadedByUid',
+        'published',
+        'uploadedAt',
+        'updatedAt'
+      ])
+      && data.certificateId is string
+      && data.certificateId == certificateId
+      && isValidId(data.certificateId)
+      && data.title is string
+      && data.title.size() >= 2
+      && data.title.size() <= 160
+      && data.organization is string
+      && data.organization.size() >= 2
+      && data.organization.size() <= 120
+      && data.category in [
+        'Professional Certification',
+        'Internship Certificate',
+        'Technical Course',
+        'Achievement'
+      ]
+      && data.fileName is string
+      && data.fileName.size() >= 1
+      && data.fileName.size() <= 180
+      && data.storagePath is string
+      && data.storagePath.size() >= 10
+      && data.storagePath.size() <= 300
+      && data.storagePath.matches('^certificates/[a-zA-Z0-9_\\-./]+$')
+      && data.downloadUrl is string
+      && data.downloadUrl.size() >= 12
+      && data.downloadUrl.size() <= 1000
+      && data.downloadUrl.matches('^https://(firebasestorage\\.googleapis\\.com|storage\\.googleapis\\.com)/.*$')
+      && data.mimeType in ['application/pdf', 'image/png', 'image/jpeg']
+      && (data.fileSize is int || data.fileSize is float)
+      && data.fileSize > 0
+      && data.fileSize <= 5242880
+      && data.uploadedByUid is string
+      && data.uploadedByUid.size() >= 1
+      && data.uploadedByUid.size() <= 128
+      && data.published is bool
+      && data.uploadedAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data, adminId) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'createdAt'])
+        && data.uid is string
+        && data.uid == adminId
+        && isValidId(data.uid)
+        && data.email is string
+        && data.email.size() >= 5
+        && data.email.size() <= 160
+        && data.role == 'admin'
+        && data.createdAt is timestamp;
+    }
+
+    // Connection health path used by client startup testConnection()
+    match /test/connection {
+      allow get: if isSignedIn();
+      allow list, create, update, delete: if false;
+    }
+
+    // Published certificates are readable by visitors; only verified admins can mutate
+    match /certificates/{certificateId} {
+      allow get: if isValidId(certificateId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isBootstrappedAdmin();
+      allow create: if isSignedIn()
+        && isValidId(certificateId)
+        && isValidCertificate(incoming(), certificateId)
+        && incoming().uploadedByUid == request.auth.uid
+        && incoming().uploadedAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isSignedIn()
+        && isValidId(certificateId)
+        && isValidCertificate(incoming(), certificateId)
+        && incoming().certificateId == existing().certificateId
+        && incoming().uploadedByUid == existing().uploadedByUid
+        && incoming().uploadedAt == existing().uploadedAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'organization',
+          'category',
+          'fileName',
+          'storagePath',
+          'downloadUrl',
+          'mimeType',
+          'fileSize',
+          'published',
+          'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isSignedIn() && isValidId(certificateId) && isAdmin();
+    }
+
+    // Admin registry: self-registration forbidden; managed solely by bootstrapped verified admin
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (request.auth.uid == adminId || isBootstrappedAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isBootstrappedAdmin()
+        && isValidId(adminId)
+        && isValidAdminUser(incoming(), adminId)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isBootstrappedAdmin() && isValidId(adminId);
+    }
+  }
+}

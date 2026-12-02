@@ -1,0 +1,160 @@
+{
+  "entities": {
+    "Certificate": {
+      "title": "Certificate",
+      "description": "Published internship or professional certification stored in Firebase Cloud Storage and indexed in Firestore.",
+      "type": "object",
+      "properties": {
+        "certificateId": {
+          "type": "string",
+          "description": "Unique identifier matching the Firestore document ID.",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Certificate or credential title.",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "organization": {
+          "type": "string",
+          "description": "Issuing organization or institution name.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "description": "Certificate category classification.",
+          "enum": [
+            "Professional Certification",
+            "Internship Certificate",
+            "Technical Course",
+            "Achievement"
+          ]
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Original uploaded file name.",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "storagePath": {
+          "type": "string",
+          "description": "Firebase Cloud Storage object path under certificates/.",
+          "minLength": 10,
+          "maxLength": 300,
+          "pattern": "^certificates/[a-zA-Z0-9_\\-./]+$"
+        },
+        "downloadUrl": {
+          "type": "string",
+          "description": "HTTPS Firebase Storage download URL.",
+          "minLength": 12,
+          "maxLength": 1000,
+          "pattern": "^https://(firebasestorage\\.googleapis\\.com|storage\\.googleapis\\.com)/.*$"
+        },
+        "mimeType": {
+          "type": "string",
+          "description": "Validated MIME type of the uploaded file.",
+          "enum": [
+            "application/pdf",
+            "image/png",
+            "image/jpeg"
+          ]
+        },
+        "fileSize": {
+          "type": "number",
+          "description": "File size in bytes (1 to 5242880)."
+        },
+        "uploadedByUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the administrator who uploaded the certificate.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Whether the certificate is visible in the public portfolio gallery."
+        },
+        "uploadedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the certificate was uploaded."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the certificate record was last updated."
+        }
+      },
+      "required": [
+        "certificateId",
+        "title",
+        "organization",
+        "category",
+        "fileName",
+        "storagePath",
+        "downloadUrl",
+        "mimeType",
+        "fileSize",
+        "uploadedByUid",
+        "published",
+        "uploadedAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized administrator identity mapped by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "description": "Verified administrator email address.",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "description": "Administrative role.",
+          "enum": [
+            "admin"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was recorded."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "role",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/certificates/{certificateId}": {
+      "schema": {
+        "$ref": "#/entities/Certificate"
+      },
+      "description": "Permanent certificate metadata records stored in Firestore with files in Firebase Cloud Storage."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Authorized administrator accounts permitted to manage portfolio certificates."
+    }
+  }
+}

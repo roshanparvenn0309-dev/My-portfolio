@@ -1,0 +1,25 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Deny all reads and writes by default
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // Allow public reads on uploaded certificate files; restrict uploads/deletes to verified admin
+    match /certificates/{fileName} {
+      allow read: if true;
+      allow create, update: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'roshanparvenn0309@gmail.com'
+        && fileName.matches('^[a-zA-Z0-9_\\-]+\\.(pdf|png|jpg|jpeg)$')
+        && request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('^(application/pdf|image/png|image/jpeg)$');
+      allow delete: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'roshanparvenn0309@gmail.com';
+    }
+  }
+}
